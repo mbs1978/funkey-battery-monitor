@@ -42,6 +42,16 @@ class TestFBConfigAndFont(unittest.TestCase):
         missing = required - set(gui.FONT.keys())
         self.assertEqual(missing, set())
 
+    def test_funkey_and_arrow_key_decoding(self):
+        for code in (gui.KEY_LEFT, gui.KEY_UP, gui.KEY_L, gui.KEY_U, gui.KEY_M):
+            self.assertEqual(gui.decode_key_action(code), "left")
+        for code in (gui.KEY_RIGHT, gui.KEY_DOWN, gui.KEY_R, gui.KEY_D, gui.KEY_N):
+            self.assertEqual(gui.decode_key_action(code), "right")
+        for code in (gui.KEY_POWER, gui.KEY_K):
+            self.assertIsNone(gui.decode_key_action(code))
+        for code in (30, 48, 31, 16):  # A, B, Start, Menu
+            self.assertEqual(gui.decode_key_action(code), "exit")
+
 
 class TestReadPower(unittest.TestCase):
     def _write_file(self, directory, name, content):

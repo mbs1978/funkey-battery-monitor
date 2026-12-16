@@ -20,15 +20,23 @@ KDSETMODE = 0x4B3A
 KD_TEXT = 0
 KD_GRAPHICS = 1
 
-# Linux input event codes (EV_KEY)
+# Linux input event codes (EV_KEY: standard arrows + FunKey-OS fkgpiod keys)
 EV_KEY = 1
+KEY_R = 19
+KEY_U = 22
+KEY_D = 32
+KEY_K = 37  # FN modifier
+KEY_L = 38
+KEY_N = 49  # R shoulder
+KEY_M = 50  # L shoulder
 KEY_UP = 103
 KEY_LEFT = 105
 KEY_RIGHT = 106
 KEY_DOWN = 108
 KEY_POWER = 116
-NAV_LEFT_CODES = {KEY_LEFT, KEY_UP}
-NAV_RIGHT_CODES = {KEY_RIGHT, KEY_DOWN}
+IGNORED_KEYS = {KEY_POWER, KEY_K}
+NAV_LEFT_CODES = {KEY_LEFT, KEY_UP, KEY_L, KEY_U, KEY_M}
+NAV_RIGHT_CODES = {KEY_RIGHT, KEY_DOWN, KEY_R, KEY_D, KEY_N}
 
 # Crisp 5x7 bitmap font (complete ASCII coverage for telemetry & labels)
 FONT = {
@@ -665,6 +673,17 @@ def open_input_devices():
     return fds
 
 
+def decode_key_action(code):
+    """Map an EV_KEY keycode to ('left'|'right'|'exit'|None)."""
+    if code in IGNORED_KEYS:
+        return None
+    if code in NAV_LEFT_CODES:
+        return "left"
+    if code in NAV_RIGHT_CODES:
+        return "right"
+    return "exit"
+
+
 def poll_input(ev_fds):
     """Return ('left'|'right'|'exit'|None) for new key-down events."""
     ev_fmt = "@llHHi"
@@ -680,13 +699,9 @@ def poll_input(ev_fds):
         for off in range(0, len(data) - ev_size + 1, ev_size):
             _, _, ev_type, code, val = struct.unpack_from(ev_fmt, data, off)
             if ev_type == EV_KEY and val == 1:
-                if code == KEY_POWER:
-                    continue
-                if code in NAV_LEFT_CODES:
-                    return "left"
-                if code in NAV_RIGHT_CODES:
-                    return "right"
-                return "exit"
+                action = decode_key_action(code)
+                if action is not None:
+                    return action
     return None
 
 
@@ -712,6 +727,7 @@ def run_framebuffer():
     fb_offset = cfg.yoffset * cfg.stride
     frame_idx = 0
     last_draw = 0.0
+    last_nav = 0.0
     start = time.monotonic()
 
     try:
@@ -722,8 +738,9 @@ def run_framebuffer():
             if now_mono - start > 0.25:
                 if action == "exit":
                     break
-                elif action in ("left", "right"):
+                elif action in ("left", "right") and (now_mono - last_nav) > 0.20:
                     app.page = 1 - app.page
+                    last_nav = now_mono
                     last_draw = 0.0
 
             if now_mono - last_draw >= 0.5:

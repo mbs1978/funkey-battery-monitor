@@ -7,11 +7,20 @@
 #define KD_GRAPHICS         1
 
 #define EV_KEY     1
+/* Standard Linux arrow keys */
 #define KEY_UP     103
 #define KEY_LEFT   105
 #define KEY_RIGHT  106
 #define KEY_DOWN   108
 #define KEY_POWER  116
+/* FunKey-OS fkgpiod / gpio-keys letter keycodes */
+#define KEY_R      19
+#define KEY_U      22
+#define KEY_D      32
+#define KEY_K      37 /* FN modifier */
+#define KEY_L      38
+#define KEY_N      49 /* R shoulder */
+#define KEY_M      50 /* L shoulder */
 
 #define MAX_EV_FDS 8
 
@@ -374,9 +383,11 @@ static int poll_input(const int *fds, int nfds) {
                                 ((uint32_t)buf[off + hdr + 6] << 16) |
                                 ((uint32_t)buf[off + hdr + 7] << 24));
                 if (ev_type == EV_KEY && val == 1) {
-                    if (code == KEY_POWER) continue;
-                    if (code == KEY_LEFT || code == KEY_UP) return 1;
-                    if (code == KEY_RIGHT || code == KEY_DOWN) return 2;
+                    if (code == KEY_POWER || code == KEY_K) continue;
+                    if (code == KEY_LEFT || code == KEY_UP ||
+                        code == KEY_L || code == KEY_U || code == KEY_M) return 1;
+                    if (code == KEY_RIGHT || code == KEY_DOWN ||
+                        code == KEY_R || code == KEY_D || code == KEY_N) return 2;
                     return 3;
                 }
             }
@@ -416,7 +427,7 @@ int c_main(unsigned long *sp) {
     int ev_fds[MAX_EV_FDS];
     int nfds;
     FBConfig cfg;
-    uint32_t start_ms, last_draw_ms = 0, frame_idx = 0;
+    uint32_t start_ms, last_draw_ms = 0, last_nav_ms = 0, frame_idx = 0;
     int has_drawn = 0;
     int i;
 
@@ -440,8 +451,9 @@ int c_main(unsigned long *sp) {
         int action = poll_input(ev_fds, nfds);
         if ((now_ms - start_ms) > 250u) {
             if (action == 3) break;
-            if (action == 1 || action == 2) {
+            if ((action == 1 || action == 2) && (now_ms - last_nav_ms) > 200u) {
                 g_app.page = 1 - g_app.page;
+                last_nav_ms = now_ms;
                 has_drawn = 0;
             }
         }
