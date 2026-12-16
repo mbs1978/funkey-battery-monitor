@@ -1,11 +1,20 @@
 #!/bin/sh
 APP_DIR="$(dirname "$0")"
+TZ_OFF="$(date +%z 2>/dev/null || echo "+0000")"
+
+if [ -x "$APP_DIR/battery_gui" ]; then
+  "$APP_DIR/battery_gui" "$TZ_OFF"
+  rc=$?
+  if [ "$rc" -eq 0 ]; then
+    exit 0
+  fi
+fi
 
 if command -v python3 >/dev/null 2>&1; then
   exec python3 "$APP_DIR/gui.py"
 fi
 
-# Fallback for minimal firmware builds without Python 3
+# Final fallback for minimal firmware if native binary failed to open /dev/fb0
 exec > /dev/tty0 2>&1
 printf "\033[?25l"
 trap 'printf "\033[?25h\033[2J\033[H"' EXIT
@@ -14,7 +23,6 @@ i=0
 while [ "$i" -lt 30 ]; do
   printf "\033[2J\033[H"
   echo "=== FUNKEY BATTERY MONITOR ==="
-  echo "(tty fallback: python3 missing)"
   date "+%Y-%m-%d  %H:%M:%S"
   echo "------------------------------"
   found=0
